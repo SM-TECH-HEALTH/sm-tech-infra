@@ -47,6 +47,9 @@ param customDomainCertificateId string = ''
 @description('Connection string do Postgres no formato Npgsql (a mesma da API). Vazio = sem banco: base de conhecimento cai para os YAML e o historico do chat fica em memoria.')
 param databaseConnectionString string = ''
 
+@description('Deployment de embedding (base de conhecimento com pgvector). Vazio = busca so por texto.')
+param azureOpenAiEmbeddingDeployment string = ''
+
 @description('Nome do deployment no Foundry.')
 param azureOpenAiDeployment string = 'gpt-4o'
 
@@ -149,10 +152,21 @@ resource agentsApp 'Microsoft.App/containerApps@2023-05-01' = {
               name: 'CORS_ORIGINS'
               value: corsAllowedOrigin
             }
+          ], empty(azureOpenAiEmbeddingDeployment) ? [] : [
+            {
+              name: 'AZURE_OPENAI_EMBEDDING_DEPLOYMENT'
+              value: azureOpenAiEmbeddingDeployment
+            }
           ], empty(databaseConnectionString) ? [] : [
             {
               name: 'DATABASE_CONNECTION_STRING'
               secretRef: 'database-connection-string'
+            }
+            // Cartoes markdown + catalogo MV -> Postgres + embeddings no startup
+            // (idempotente; sm-tech-agents/app/myagent/services/kb_sync.py).
+            {
+              name: 'KB_SINCRONIZAR_NO_STARTUP'
+              value: 'true'
             }
           ])
           resources: {

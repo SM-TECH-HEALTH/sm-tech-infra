@@ -66,6 +66,9 @@ param openaiModelVersion string = ''
 @description('SKU do deployment. GlobalStandard e o mais comum para gpt-4o PAYG.')
 param openaiSkuName string = 'GlobalStandard'
 
+@description('Deployment de embedding da base de conhecimento dos agentes (pgvector). Vazio = sem embedding, busca so por texto.')
+param openaiEmbeddingDeploymentName string = 'text-embedding-3-small'
+
 @description('Imagem do Container App de agentes. O script ensure-container-apps-state.sh repassa a imagem em uso para o provision nao voltar ao helloworld.')
 param agentsInitialContainerImage string = 'mcr.microsoft.com/azuredocs/containerapps-helloworld:latest'
 
@@ -159,6 +162,7 @@ module openai 'modules/openai.bicep' = if (enableAiAgents) {
     modelName: effectiveOpenaiModelName
     modelVersion: effectiveOpenaiModelVersion
     skuName: openaiSkuName
+    embeddingDeploymentName: openaiEmbeddingDeploymentName
     // GlobalStandard cobra so por token; capacidade (TPM) maior nao gera custo fixo.
     capacity: environmentType == 'prod' ? 30 : 50
   }
@@ -184,6 +188,7 @@ module agents 'modules/agents-app.bicep' = if (enableAiAgents) {
     azureOpenAiEndpoint: openai!.outputs.endpoint
     azureOpenAiAccountName: openai!.outputs.accountName
     azureOpenAiDeployment: openai!.outputs.deploymentName
+    azureOpenAiEmbeddingDeployment: openai!.outputs.embeddingDeploymentName
   }
 }
 
