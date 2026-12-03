@@ -150,7 +150,7 @@ No `sm-tech-site-institucional` (production), secret opcional:
 7. **Agentes de IA** (opcional, gera custo de tokens gpt-4o):
    1. Rode de novo `.\scripts\setup-azure-oidc.ps1` (idempotente) para criar as federated credentials `sm-tech-agents-*`, **ou** crie-as na App Registration se o script ja tiver rodado antes desta mudanca.
    2. Crie o repo GitHub `SM-TECH-HEALTH/sm-tech-agents` (se ainda for so local), environments `development`/`production` com as mesmas variables/secrets do back.
-   3. **Antes do primeiro provision:** no portal Azure, peca quota de `gpt-4o` em `eastus2` (Foundry / Azure OpenAI). Sem quota o `azd provision` dos agentes falha; a API continua no ar porque `DEPLOY_AI_AGENTS` so e `true` nesse workflow.
+   3. **Antes do primeiro provision:** no portal Azure, peca quota de `gpt-4o` e de `text-embedding-3-small` (base de conhecimento dos agentes) em `eastus2` (Foundry / Azure OpenAI). Sem quota o `azd provision` dos agentes falha; a API continua no ar porque `DEPLOY_AI_AGENTS` so e `true` nesse workflow.
    4. Push em `develop` no `sm-tech-agents`. O workflow cria o recurso OpenAI + Container App `agents`, publica `ghcr.io/sm-tech-health/sm-tech-agents` e atualiza a imagem.
    5. Torne o pacote GHCR **publico** (mesmo motivo da API).
    6. Re-rode o deploy do front: o build injeta o FQDN dos agentes em `environment.azuredev.ts`.

@@ -25,6 +25,18 @@ param skuName string = 'GlobalStandard'
 @description('Capacidade em milhares de tokens por minuto.')
 param capacity int = 10
 
+@description('Deployment de embedding da base de conhecimento (AZURE_OPENAI_EMBEDDING_DEPLOYMENT). Vazio = sem embedding; a busca dos agentes usa so texto.')
+param embeddingDeploymentName string = 'text-embedding-3-small'
+
+@description('Modelo de embedding. 1536 dimensoes: tem de bater com vector(1536) no schema kb.')
+param embeddingModelName string = 'text-embedding-3-small'
+
+@description('Versao do modelo de embedding.')
+param embeddingModelVersion string = '1'
+
+@description('Capacidade (mil tokens/min) do deployment de embedding. Cobra por token, sem custo fixo.')
+param embeddingCapacity int = 50
+
 resource account 'Microsoft.CognitiveServices/accounts@2024-10-01' = {
   name: accountName
   location: location
@@ -59,6 +71,28 @@ resource deployment 'Microsoft.CognitiveServices/accounts/deployments@2024-10-01
   }
 }
 
+// Depois do deployment do chat: a Azure recusa operacoes de deployment
+// concorrentes na mesma conta.
+resource embeddingDeployment 'Microsoft.CognitiveServices/accounts/deployments@2024-10-01' = if (!empty(embeddingDeploymentName)) {
+  parent: account
+  name: !empty(embeddingDeploymentName) ? embeddingDeploymentName : 'sem-embedding'
+  dependsOn: [
+    deployment
+  ]
+  sku: {
+    name: skuName
+    capacity: embeddingCapacity
+  }
+  properties: {
+    model: {
+      format: 'OpenAI'
+      name: embeddingModelName
+      version: embeddingModelVersion
+    }
+  }
+}
+
 output endpoint string = account.properties.endpoint
 output deploymentName string = deployment.name
+output embeddingDeploymentName string = !empty(embeddingDeploymentName) ? embeddingDeploymentName : ''
 output accountName string = account.name

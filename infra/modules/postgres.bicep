@@ -55,6 +55,19 @@ resource server 'Microsoft.DBforPostgreSQL/flexibleServers@2023-06-01-preview' =
   }
 }
 
+// Extensoes liberadas no servidor (allowlist do Azure). A lista substitui a
+// anterior inteira: PG_TRGM e UNACCENT sao usadas pelas migrations do
+// sm-tech-back; VECTOR (pgvector) pela base de conhecimento dos agentes
+// (sm-tech-agents/scripts/sql/0002_kb_vetorial.sql). Ao liberar outra, some aqui.
+resource allowedExtensions 'Microsoft.DBforPostgreSQL/flexibleServers/configurations@2023-06-01-preview' = {
+  parent: server
+  name: 'azure.extensions'
+  properties: {
+    value: 'PG_TRGM,UNACCENT,VECTOR'
+    source: 'user-override'
+  }
+}
+
 resource database 'Microsoft.DBforPostgreSQL/flexibleServers/databases@2023-06-01-preview' = {
   parent: server
   name: databaseName
