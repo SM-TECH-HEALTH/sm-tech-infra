@@ -13,7 +13,11 @@
 # Este script:
 #   - grava API_CONTAINER_IMAGE / AGENTS_CONTAINER_IMAGE com a imagem em uso;
 #   - liga DEPLOY_AI_AGENTS quando o Container App dos agentes ja existe e o
-#     pipeline nao definiu o valor.
+#     pipeline nao definiu o valor;
+#   - nesse mesmo caso (back/front), grava OPENAI_PROVISION=false se a conta
+#     Azure OpenAI ja existe: so o pipeline dos agentes cria ou atualiza conta
+#     e deployments, e uma recusa da Azure nesse recurso nao derruba o deploy
+#     de quem nao precisa mexer nele.
 #
 # Uso: AZURE_ENV_NAME=dev ./scripts/ensure-container-apps-state.sh
 # Deve rodar com working-directory na raiz deste repo, com o ambiente azd ja
@@ -44,6 +48,13 @@ if [ -n "$AGENTS_IMAGE" ]; then
   if [ "$DEPLOY_ATUAL" != "true" ] && [ "$DEPLOY_ATUAL" != "false" ]; then
     azd env set DEPLOY_AI_AGENTS true
     echo "Container App dos agents existe; DEPLOY_AI_AGENTS=true neste provision."
+    OPENAI_CONTA=$(az cognitiveservices account list \
+      --query "[?tags.\"azd-env-name\"=='$AZURE_ENV_NAME' && tags.\"azd-service-name\"=='openai'].name | [0]" \
+      -o tsv)
+    if [ -n "$OPENAI_CONTA" ]; then
+      azd env set OPENAI_PROVISION false
+      echo "Conta Azure OpenAI existe ($OPENAI_CONTA); este provision so a consulta."
+    fi
   fi
 else
   echo "Container App dos agents ainda nao existe; DEPLOY_AI_AGENTS segue o valor do pipeline."

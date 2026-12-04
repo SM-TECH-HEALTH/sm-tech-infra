@@ -51,6 +51,9 @@ param agentsCustomDomainCertificateId string = ''
 @description('Quando true, cria Azure OpenAI e o Container App dos agentes. O workflow sm-tech-agents liga isso; nos pipelines de back/front o script ensure-container-apps-state.sh liga quando o Container App dos agentes ja existe (senao o provision deles apagaria a URL dos agentes da API).')
 param deployAiAgents string = 'false'
 
+@description('"false" = o provision so consulta a conta Azure OpenAI ja existente, sem criar nem atualizar conta e deployments. O script ensure-container-apps-state.sh usa isso nos pipelines de back/front; o do sm-tech-agents mantem "true". So vale com deployAiAgents "true".')
+param openaiProvision string = 'true'
+
 @description('Regiao do Azure OpenAI. gpt-4o raramente esta em brazilsouth.')
 param openaiLocation string = 'eastus2'
 
@@ -90,6 +93,7 @@ var namePrefix = toLower('smtech-${environmentName}')
 var postgresAdministratorLogin = 'smtechadmin'
 var postgresDatabaseName = 'SmTechHospital'
 var enableAiAgents = toLower(deployAiAgents) == 'true'
+var manageOpenAi = enableAiAgents && toLower(openaiProvision) != 'false'
 var openaiAccountName = take(replace(toLower('smt${environmentName}oai${resourceToken}'), '-', ''), 24)
 var agentsContainerAppName = take('${namePrefix}-agt-${resourceToken}', 32)
 var effectiveOpenaiModelName = !empty(openaiModelName) ? openaiModelName : (environmentType == 'prod' ? 'gpt-4o' : 'gpt-4.1-mini')
@@ -178,7 +182,7 @@ module api 'modules/container-apps.bicep' = {
   }
 }
 
-module openai 'modules/openai.bicep' = if (enableAiAgents) {
+module openai 'modules/openai.bicep' = if (manageOpenAi) {
   name: 'openai'
   params: {
     location: openaiLocation
@@ -195,6 +199,15 @@ module openai 'modules/openai.bicep' = if (enableAiAgents) {
     tierModels: tierModels
   }
 }
+
+// Conta lida sem declarar recurso: quando openaiProvision e "false" os dados vem daqui.
+resource openAiExisting 'Microsoft.CognitiveServices/accounts@2024-10-01' existing = if (enableAiAgents && !manageOpenAi) {
+  // O nome sempre tem o prefixo do ambiente e o token; o aviso de tamanho nao se aplica.
+  #disable-next-line BCP334
+  name: openaiAccountName
+}
+var openaiEndpoint = manageOpenAi ? openai!.outputs.endpoint : openAiExisting!.properties.endpoint
+var openaiChatDeployment = manageOpenAi ? openai!.outputs.deploymentName : effectiveOpenaiDeploymentName
 
 module agents 'modules/agents-app.bicep' = if (enableAiAgents) {
   name: 'agents-app'
@@ -213,14 +226,14 @@ module agents 'modules/agents-app.bicep' = if (enableAiAgents) {
     databaseConnectionString: postgresConnectionString
     customDomainName: agentsCustomDomainName
     customDomainCertificateId: agentsCustomDomainCertificateId
-    azureOpenAiEndpoint: openai!.outputs.endpoint
-    azureOpenAiAccountName: openai!.outputs.accountName
-    azureOpenAiDeployment: openai!.outputs.deploymentName
+    azureOpenAiEndpoint: openaiEndpoint
+    azureOpenAiAccountName: manageOpenAi ? openai!.outputs.accountName : openaiAccountName
+    azureOpenAiDeployment: openaiChatDeployment
     azureOpenAiEconomyDeployment: economyModel
     azureOpenAiBalancedDeployment: balancedModel
     azureOpenAiAdvancedDeployment: advancedModel
     defaultModelTier: openaiDefaultTier
-    azureOpenAiEmbeddingDeployment: openai!.outputs.embeddingDeploymentName
+    azureOpenAiEmbeddingDeployment: manageOpenAi ? openai!.outputs.embeddingDeploymentName : openaiEmbeddingDeploymentName
   }
 }
 
@@ -230,8 +243,8 @@ output WEB_URI string = 'https://${web.outputs.defaultHostname}'
 output SITE_URI string = environmentType == 'prod' ? 'https://${site!.outputs.defaultHostname}' : ''
 output AGENTS_URI string = enableAiAgents ? agents!.outputs.agentsUri : ''
 output AGENTS_CONTAINER_APP_NAME string = enableAiAgents ? agents!.outputs.containerAppName : ''
-output OPENAI_ENDPOINT string = enableAiAgents ? openai!.outputs.endpoint : ''
-output OPENAI_DEPLOYMENT string = enableAiAgents ? openai!.outputs.deploymentName : ''
+output OPENAI_ENDPOINT string = enableAiAgents ? openaiEndpoint : ''
+output OPENAI_DEPLOYMENT string = enableAiAgents ? openaiChatDeployment : ''
 
 output POSTGRES_HOST string = environmentType == 'prod' ? postgres!.outputs.host : ''
 output POSTGRES_DB string = environmentType == 'prod' ? postgres!.outputs.databaseName : ''
