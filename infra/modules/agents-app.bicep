@@ -53,6 +53,14 @@ param azureOpenAiEmbeddingDeployment string = ''
 @description('Nome do deployment no Foundry.')
 param azureOpenAiDeployment string = 'gpt-4o'
 
+@description('Deployments dos niveis de modelo do chat. Vazio = nivel indisponivel.')
+param azureOpenAiEconomyDeployment string = ''
+param azureOpenAiBalancedDeployment string = ''
+param azureOpenAiAdvancedDeployment string = ''
+
+@description('Nivel usado quando o usuario nao escolhe: economico, equilibrado ou avancado.')
+param defaultModelTier string = 'economico'
+
 resource openAiAccount 'Microsoft.CognitiveServices/accounts@2024-10-01' existing = {
   name: azureOpenAiAccountName
 }
@@ -151,6 +159,25 @@ resource agentsApp 'Microsoft.App/containerApps@2023-05-01' = {
             {
               name: 'CORS_ORIGINS'
               value: corsAllowedOrigin
+            }
+          ], [
+            // Niveis de modelo (sm-tech-agents/app/myagent/niveis_modelo.py).
+            // Valor vazio desliga o nivel.
+            {
+              name: 'AZURE_OPENAI_DEPLOYMENT_ECONOMICO'
+              value: azureOpenAiEconomyDeployment
+            }
+            {
+              name: 'AZURE_OPENAI_DEPLOYMENT_EQUILIBRADO'
+              value: azureOpenAiBalancedDeployment
+            }
+            {
+              name: 'AZURE_OPENAI_DEPLOYMENT_AVANCADO'
+              value: azureOpenAiAdvancedDeployment
+            }
+            {
+              name: 'LLM_NIVEL_PADRAO'
+              value: defaultModelTier
             }
           ], empty(azureOpenAiEmbeddingDeployment) ? [] : [
             {

@@ -37,6 +37,12 @@ param embeddingModelVersion string = '1'
 @description('Capacidade (mil tokens/min) do deployment de embedding. Cobra por token, sem custo fixo.')
 param embeddingCapacity int = 50
 
+@description('Deployments extras dos niveis de modelo do chat: [{ name, version }]. O nome do deployment e o do modelo.')
+param tierModels array = []
+
+@description('Capacidade (mil tokens/min) de cada deployment de nivel. GlobalStandard cobra so por token. Um unico pedido de relatorio passa de 50 mil tokens (429 no teste de 2026-12-04); a cota por modelo era 250 mil, o que comporta dev e prod com 120.')
+param tierCapacity int = 120
+
 resource account 'Microsoft.CognitiveServices/accounts@2024-10-01' = {
   name: accountName
   location: location
@@ -91,6 +97,28 @@ resource embeddingDeployment 'Microsoft.CognitiveServices/accounts/deployments@2
     }
   }
 }
+
+// Um por vez e depois do embedding: a Azure recusa operacoes concorrentes na conta.
+@batchSize(1)
+resource tierDeployments 'Microsoft.CognitiveServices/accounts/deployments@2024-10-01' = [for tier in tierModels: {
+  parent: account
+  name: tier.name
+  dependsOn: [
+    deployment
+    embeddingDeployment
+  ]
+  sku: {
+    name: skuName
+    capacity: tierCapacity
+  }
+  properties: {
+    model: {
+      format: 'OpenAI'
+      name: tier.name
+      version: tier.version
+    }
+  }
+}]
 
 output endpoint string = account.properties.endpoint
 output deploymentName string = deployment.name

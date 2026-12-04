@@ -150,7 +150,7 @@ No `sm-tech-site-institucional` (production), secret opcional:
 7. **Agentes de IA** (opcional, gera custo de tokens gpt-4o):
    1. Rode de novo `.\scripts\setup-azure-oidc.ps1` (idempotente) para criar as federated credentials `sm-tech-agents-*`, **ou** crie-as na App Registration se o script ja tiver rodado antes desta mudanca.
    2. Crie o repo GitHub `SM-TECH-HEALTH/sm-tech-agents` (se ainda for so local), environments `development`/`production` com as mesmas variables/secrets do back.
-   3. **Antes do primeiro provision:** no portal Azure, peca quota de `gpt-4o` e de `text-embedding-3-small` (base de conhecimento dos agentes) em `eastus2` (Foundry / Azure OpenAI). Sem quota o `azd provision` dos agentes falha; a API continua no ar porque `DEPLOY_AI_AGENTS` so e `true` nesse workflow.
+   3. **Antes do primeiro provision:** no portal Azure, peca quota de `gpt-4o` e de `text-embedding-3-small` (base de conhecimento dos agentes) em `eastus2` (Foundry / Azure OpenAI). Os niveis de modelo do chat tambem precisam de quota de `gpt-5.6-luna`, `gpt-5.6-terra` e `gpt-5.6-sol`; para desligar um nivel, `azd env set OPENAI_ADVANCED_MODEL nenhum` (idem `OPENAI_ECONOMY_MODEL`, `OPENAI_BALANCED_MODEL`). Sem quota o `azd provision` dos agentes falha; a API continua no ar porque `DEPLOY_AI_AGENTS` so e `true` nesse workflow.
    4. Push em `develop` no `sm-tech-agents`. O workflow cria o recurso OpenAI + Container App `agents`, publica `ghcr.io/sm-tech-health/sm-tech-agents` e atualiza a imagem.
    5. Torne o pacote GHCR **publico** (mesmo motivo da API).
    6. Re-rode o deploy do front: o build injeta o FQDN dos agentes em `environment.azuredev.ts`.
@@ -199,7 +199,7 @@ O script registra `smtechsistemas.com.br` e `www.smtechsistemas.com.br` e imprim
 | PostgreSQL Flexible Server | B1ms, 32 GB, ~60h/semana ligado | ~R$ 20-25/mes (compute) + ~R$ 16/mes (storage) |
 | Container Apps (API) | min 0 replicas, scale-to-zero | R$ 0 idle, ~R$ 0-10/mes uso leve |
 | Container Apps (agentes, se ligado) | min 0 replicas, scale-to-zero | R$ 0 idle + tokens gpt-4o (credito startup) |
-| Azure OpenAI / Foundry (`DEPLOY_AI_AGENTS=true`) | gpt-4o GlobalStandard ~10k TPM | so tokens; cobrado na mesma subscription |
+| Azure OpenAI / Foundry (`DEPLOY_AI_AGENTS=true`) | modelo principal + 3 niveis do chat, GlobalStandard | so tokens; cobrado na mesma subscription |
 | Container Apps Environment | Consumo, sem Log Analytics | R$ 0 fixo |
 | Azure Static Web App (front) | Free | R$ 0 |
 | Azure Static Web App (site institucional, so prod) | Free | R$ 0 |

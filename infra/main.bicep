@@ -69,6 +69,19 @@ param openaiSkuName string = 'GlobalStandard'
 @description('Deployment de embedding da base de conhecimento dos agentes (pgvector). Vazio = sem embedding, busca so por texto.')
 param openaiEmbeddingDeploymentName string = 'text-embedding-3-small'
 
+@description('Niveis de modelo escolhidos no chat dos agentes: modelo de cada um (o deployment leva o mesmo nome). "nenhum" desliga o nivel; com os tres desligados o chat usa so o openaiModelName.')
+param openaiEconomyModel string = 'gpt-5.6-luna'
+param openaiBalancedModel string = 'gpt-5.6-terra'
+param openaiAdvancedModel string = 'gpt-5.6-sol'
+
+@description('Nivel usado quando o usuario nao escolhe.')
+@allowed([
+  'economico'
+  'equilibrado'
+  'avancado'
+])
+param openaiDefaultTier string = 'economico'
+
 @description('Imagem do Container App de agentes. O script ensure-container-apps-state.sh repassa a imagem em uso para o provision nao voltar ao helloworld.')
 param agentsInitialContainerImage string = 'mcr.microsoft.com/azuredocs/containerapps-helloworld:latest'
 
@@ -86,7 +99,21 @@ var defaultOpenaiModelVersions = {
   'gpt-4.1': '2025-04-14'
   'gpt-4.1-mini': '2025-04-14'
   'gpt-4.1-nano': '2025-04-14'
+  'gpt-5.4-mini': '2026-03-17'
+  'gpt-5.4-nano': '2026-03-17'
+  'gpt-5.6-luna': '2026-07-09'
+  'gpt-5.6-terra': '2026-07-09'
+  'gpt-5.6-sol': '2026-07-09'
 }
+var economyModel = openaiEconomyModel == 'nenhum' ? '' : openaiEconomyModel
+var balancedModel = openaiBalancedModel == 'nenhum' ? '' : openaiBalancedModel
+var advancedModel = openaiAdvancedModel == 'nenhum' ? '' : openaiAdvancedModel
+// union remove repetidos; o deployment principal ja existe e nao entra de novo.
+var tierModelNames = filter(union([economyModel], [balancedModel], [advancedModel]), name => !empty(name) && name != effectiveOpenaiDeploymentName)
+var tierModels = map(tierModelNames, name => {
+  name: name
+  version: defaultOpenaiModelVersions[name]
+})
 var effectiveOpenaiModelVersion = !empty(openaiModelVersion) ? openaiModelVersion : defaultOpenaiModelVersions[effectiveOpenaiModelName]
 
 // Em dev usamos um Postgres gratuito externo (ex: Supabase) via devDatabaseConnectionString
@@ -165,6 +192,7 @@ module openai 'modules/openai.bicep' = if (enableAiAgents) {
     embeddingDeploymentName: openaiEmbeddingDeploymentName
     // GlobalStandard cobra so por token; capacidade (TPM) maior nao gera custo fixo.
     capacity: environmentType == 'prod' ? 30 : 50
+    tierModels: tierModels
   }
 }
 
@@ -188,6 +216,10 @@ module agents 'modules/agents-app.bicep' = if (enableAiAgents) {
     azureOpenAiEndpoint: openai!.outputs.endpoint
     azureOpenAiAccountName: openai!.outputs.accountName
     azureOpenAiDeployment: openai!.outputs.deploymentName
+    azureOpenAiEconomyDeployment: economyModel
+    azureOpenAiBalancedDeployment: balancedModel
+    azureOpenAiAdvancedDeployment: advancedModel
+    defaultModelTier: openaiDefaultTier
     azureOpenAiEmbeddingDeployment: openai!.outputs.embeddingDeploymentName
   }
 }
