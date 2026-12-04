@@ -26,6 +26,9 @@
     "deployAiAgents": {
       "value": "${DEPLOY_AI_AGENTS=false}"
     },
+    "openaiProvision": {
+      "value": "${OPENAI_PROVISION=true}"
+    },
     "openaiLocation": {
       "value": "${OPENAI_LOCATION=eastus2}"
     },
