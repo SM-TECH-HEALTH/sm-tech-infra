@@ -6,15 +6,20 @@
 # desses workflows disparam perto um do outro (ex: dois PRs mergeados em
 # repos diferentes na mesma janela), o ARM pode recusar o segundo provision
 # com "ContainerAppOperationInProgress" / "conflicting state" porque o
-# primeiro ainda esta atualizando o Container App. Isso nao e um erro de
+# primeiro ainda esta atualizando o Container App. Tambem ocorre
+# "DeploymentActive" (ARM nao deixa sobrescrever o deployment do modulo
+# enquanto o do outro pipeline ainda esta ativo). Isso nao e um erro de
 # config: e so o segundo provision chegando cedo demais. Tenta de novo com
-# backoff antes de desistir.
+# espera antes de desistir.
+#
+# A janela precisa cobrir o deploy completo do outro pipeline (o do back leva
+# 5-8 min), por isso MAX_ATTEMPTS * SLEEP_SECONDS ~ 15 min.
 #
 # Uso: ./scripts/azd-provision-with-retry.sh
 set -euo pipefail
 
-MAX_ATTEMPTS=4
-SLEEP_SECONDS=30
+MAX_ATTEMPTS=16
+SLEEP_SECONDS=60
 
 for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
   if OUTPUT=$(azd provision --no-prompt 2>&1); then
@@ -29,7 +34,7 @@ for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
     exit 1
   fi
 
-  if echo "$OUTPUT" | grep -qiE "ContainerAppOperationInProgress|conflicting state|already exists or is in a conflicting state"; then
+  if echo "$OUTPUT" | grep -qiE "ContainerAppOperationInProgress|conflicting state|already exists or is in a conflicting state|DeploymentActive|still active"; then
     echo "Conflito de provisionamento concorrente (tentativa $attempt/$MAX_ATTEMPTS). Aguardando ${SLEEP_SECONDS}s..."
     sleep "$SLEEP_SECONDS"
   else
