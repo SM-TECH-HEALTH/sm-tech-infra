@@ -219,6 +219,7 @@ module agents 'modules/agents-app.bicep' = if (enableAiAgents) {
     containerAppsEnvironmentId: api.outputs.containerAppsEnvironmentId
     initialContainerImage: agentsInitialContainerImage
     jwtSecretKey: jwtSecretKey
+    smtechApiUrl: api.outputs.apiUri
     // SPA pode ser aberto pelo dominio custom ou pelo host padrao do SWA.
     corsAllowedOrigin: effectiveCorsAllowedOrigin == 'https://${web.outputs.defaultHostname}'
       ? effectiveCorsAllowedOrigin
