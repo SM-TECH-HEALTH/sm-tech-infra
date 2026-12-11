@@ -61,6 +61,9 @@ param azureOpenAiAdvancedDeployment string = ''
 @description('Nivel usado quando o usuario nao escolhe: economico, equilibrado ou avancado.')
 param defaultModelTier string = 'economico'
 
+@description('URL base do sm-tech-back. O agents pergunta a ele as permissoes do usuario (ADR 0010).')
+param smtechApiUrl string
+
 resource openAiAccount 'Microsoft.CognitiveServices/accounts@2024-10-01' existing = {
   name: azureOpenAiAccountName
 }
@@ -159,6 +162,10 @@ resource agentsApp 'Microsoft.App/containerApps@2023-05-01' = {
             {
               name: 'CORS_ORIGINS'
               value: corsAllowedOrigin
+            }
+            {
+              name: 'SMTECH_API_URL'
+              value: smtechApiUrl
             }
           ], [
             // Niveis de modelo (sm-tech-agents/app/myagent/niveis_modelo.py).
